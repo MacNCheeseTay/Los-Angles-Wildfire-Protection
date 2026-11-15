@@ -42,7 +42,6 @@ def square_bounds(col, row): #function to calucate the boundriases
 
 square_bounds(79, 53)
 square_bounds(37, 38)#calling
-mapp
 
 history = pd.read_csv("fire_archive_SV-C2_814977.csv") # read
 print(len(history))
@@ -89,7 +88,7 @@ print(len(history))
 burned = history[["col", "row", "year"]].drop_duplicates().copy()
 print(burned.head())
 
-burned = burned.drop_duplicates().copy()
+burned = burned.copy()
 burned["burned"] = 1   # every row on this list = yes, it burned
 print(len(burned))
 
@@ -183,7 +182,7 @@ print(elev_map.shape) #prints the shape of elevation map
 
 #New section; uphill/downhill slope and why fires are prone to spread
 
-rise_ew, rise_ns = np.gradient(elev_map, 2000 ) #its like geo!
+rise_ew, rise_ns = np.gradient(elev_map, 1000) #its like geo!
 
 steepness = np.sqrt(rise_ew**2 + rise_ns**2)  #combine iwth pythagoras and turninto degfrees 
 slope_deg = np.degrees(np.arctan(steepness))#arctan turns slope into angle which is trig; so idk i had to ask claude :(
@@ -202,7 +201,7 @@ train = grid[(grid["year"] >= 2013) & (grid["year"] <= 2021)]
 test = grid[grid["year"] >= 2022]
 print(len(train), len(test))
 
-features = ["col", "row", "past_fires", "neighbor_fires", "elevation"]
+features = ["past_fires", "neighbor_fires", "elevation"]
 
 X_train = train[features]
 y_train = train["burned"]
@@ -211,6 +210,7 @@ y_test  = test["burned"]
 
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.metrics import confusion_matrix
+from sklearn.tree import export_text
 
 model = DecisionTreeClassifier(max_depth=6, class_weight="balanced", random_state=0) #depth and weight of our model
 #we are using decision tree 
@@ -228,11 +228,21 @@ table = pd.DataFrame(
 print(table) #uh its no better than guessing/random thus we provide more info to the ML which ill add more on top
 caught = cm[1][1]
 missed = cm[1][0]
+
 false_alarms = cm[0][1]
 
 recall = caught / (caught + missed)
 precision = caught / (caught + false_alarms)
 
+print(export_text(model, feature_names=features))
 print(f"Fires caught: {caught} of {caught + missed}")
 print(f"Recall:    {recall:.1%}")
 print(f"Precision: {precision:.1%}")
+
+import matplotlib.pyplot as plt
+from sklearn.tree import plot_tree
+
+plt.figure(figsize=(24, 12))
+plot_tree(model, feature_names=features, class_names=["no fire", "fire"], filled=True, max_depth=3, fontsize=9)
+plt.savefig("tree.png", dpi=150, bbox_inches="tight")
+print(false_alarms)

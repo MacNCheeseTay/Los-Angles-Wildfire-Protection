@@ -65,3 +65,16 @@ Results:
 
 **Result:** Elevation cut false alarms by 22% by letting the model rule out
 the ocean and the flat city. It's the first feature that beat random guessing.
+
+Include Slopes 
+Results:
+
+| Metric        | + Elevation | + Slope     |
+|---------------|-------------|-------------|
+| Fires caught  | 188 of 628  | 144 of 628  |
+| Recall        | 29.9%       | 22.9%       |
+| Precision     | 1.7%        | 1.3%        |
+
+**Result:** Slope made the model worse, so I removed it. At 1 km resolution,
+steep canyons get averaged with flat ground, and slope mostly repeats what
+elevation already tells the model.
