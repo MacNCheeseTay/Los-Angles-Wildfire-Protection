@@ -77,12 +77,16 @@ print(square_center(48, 22))
 
 mapp.save("map.html")
 
-CUTOFF = 5 #what it implies
+CUTOFF = 5 #squares that "burn" 5+ years are refinery flares/landfills, not wildfires
 
-history["years_burned"] = history.groupby(["col", "row"])["year"].transform("nunique")
+years_burned = history[history["year"] <= 2021].groupby(["col", "row"])["year"].nunique() #only pre-test years, no peeking
+hot_spots = set(years_burned[years_burned >= CUTOFF].index) #(col, row) of every flare square
+
+def not_hot_spot(table):
+  return [(c, r) not in hot_spots for c, r in zip(table["col"], table["row"])] #True = keep this row
 
 print(len(history))
-history = history[history["years_burned"] < CUTOFF]
+history = history[not_hot_spot(history)]
 print(len(history))
 
 burned = history[["col", "row", "year"]].drop_duplicates().copy()
@@ -197,6 +201,9 @@ print(elev["elevation"].min(), elev["elevation"].max())
 
  #ML!!!
 
+grid = grid[grid["elevation"] > 0] #drop the ocean, it never burns and makes the score look better
+grid = grid[not_hot_spot(grid)] #drop the flares too
+
 train = grid[(grid["year"] >= 2013) & (grid["year"] <= 2021)]
 test = grid[grid["year"] >= 2022]
 print(len(train), len(test))
@@ -208,41 +215,22 @@ y_train = train["burned"]
 X_test  = test[features] #vars for the model
 y_test  = test["burned"]
 
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.metrics import confusion_matrix
-from sklearn.tree import export_text
+from sklearn.tree import DecisionTreeClassifier, export_text
+from sklearn.metrics import average_precision_score, roc_auc_score
 
-model = DecisionTreeClassifier(max_depth=6, class_weight="balanced", random_state=0) #depth and weight of our model
-#we are using decision tree 
-model.fit(X_train, y_train) #our fitting/training
+model = DecisionTreeClassifier(max_depth=6, min_samples_leaf=50, random_state=0)  # no class_weight
+model.fit(X_train, y_train)
 
-predictions = model.predict(X_test) #our predictions of the model
+scores = model.predict_proba(X_test)[:, 1]   # fire probability per square-year
 
-cm = confusion_matrix(y_test, predictions)
+k = int(0.05 * len(test))                    # flag the top 5% riskiest squares
+top = np.argsort(scores)[::-1][:k]
+hits = y_test.values[top].sum()
+base = y_test.mean()
 
-table = pd.DataFrame(
-    cm,
-    index=["Actually NO fire", "Actually FIRE"],
-    columns=["Predicted NO fire", "Predicted FIRE"],
-)
-print(table) #uh its no better than guessing/random thus we provide more info to the ML which ill add more on top
-caught = cm[1][1]
-missed = cm[1][0]
-
-false_alarms = cm[0][1]
-
-recall = caught / (caught + missed)
-precision = caught / (caught + false_alarms)
-
+print(f"Recall@5%:    {hits / y_test.sum():.1%}")
+print(f"Precision@5%: {hits / k:.1%}")
+print(f"Lift:         {(hits / k) / base:.1f}x random")
+print(f"PR-AUC:       {average_precision_score(y_test, scores):.3f} (random = {base:.3f})")
+print(f"ROC-AUC:      {roc_auc_score(y_test, scores):.3f} (random = 0.5)")
 print(export_text(model, feature_names=features))
-print(f"Fires caught: {caught} of {caught + missed}")
-print(f"Recall:    {recall:.1%}")
-print(f"Precision: {precision:.1%}")
-
-import matplotlib.pyplot as plt
-from sklearn.tree import plot_tree
-
-plt.figure(figsize=(24, 12))
-plot_tree(model, feature_names=features, class_names=["no fire", "fire"], filled=True, max_depth=3, fontsize=9)
-plt.savefig("tree.png", dpi=150, bbox_inches="tight")
-print(false_alarms)
