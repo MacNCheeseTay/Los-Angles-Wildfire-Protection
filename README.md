@@ -1,4 +1,4 @@
-# Los-Angles-Wildfire-Protection
+# Los Angeles Wildfire Machine Learning Algorithm 
 
 
 **Features:**
@@ -26,11 +26,11 @@ Train	|2013–2021	 |The model learns from these
 Test	|2022–2024   |Years it has never seen, so this is its real grade
 End Test| (later)	 |2025	Would it have flagged Eaton and Palisades?
 
-**Inpediments:**
+**Impediments:**
 
 **Machine Learning:**
 First model scored 0 of 628 fires caught in 2022–2024 (the “always says no” problem)
-Second attempt with class_balance="tutor", caught 210 fires rather than 0
+Second attempt with class_balance="balanced", caught 210 fires rather than 0
 Recall = 210 ÷ (418 + 210) = 33%. It caught 1 in 3 real fires.
 Precision = 210 ÷ (15,650 + 210) = 1.3%. When it says “fire,” it’s right about 1 time in 75.
 **Conclusion:** col, row, and past fires don't contain enought information to predict a fire.
@@ -144,7 +144,7 @@ flowchart TD
   G -->|yes| G1["13.3%"]
   G -->|no| G2["37.0%"]
 ```
-THIS WAS ABSOULTE HELL TO TYPE MANUALLY
+
 
 ![Risk after each tree, and how much each clue matters](spread_model.png)
 
